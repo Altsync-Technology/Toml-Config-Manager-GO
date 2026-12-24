@@ -197,3 +197,34 @@ func TestProgramRoot(t *testing.T) {
 		t.Errorf("config root = %s, want %s", file.ConfigRoot(), dir)
 	}
 }
+
+func TestOverrideCompatibility(t *testing.T) {
+	type Settings struct {
+		Count   int
+		Enabled bool
+		Token   string
+		Names   []string
+	}
+	t.Setenv("Count", "0009")
+	t.Setenv("Enabled", "1")
+	t.Setenv("Token", "")
+	t.Setenv("Names", "ignored")
+	file, err := tomlconfig.New[Settings]().SetConfigRoot(t.TempDir()).Create(Settings{
+		Token: "original", Names: []string{"keep"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Value.Count != 9 || !file.Value.Enabled || file.Value.Token != "" || file.Value.Names[0] != "keep" {
+		t.Fatalf("unexpected overrides: %+v", file.Value)
+	}
+	t.Setenv("Enabled", "yes")
+	if err := file.Reload(); err == nil || strings.Contains(err.Error(), "yes") {
+		t.Fatalf("expected a redacted boolean error, got %v", err)
+	}
+	t.Setenv("Enabled", "false")
+	t.Setenv("Count", "")
+	if err := file.Reload(); err == nil || file.Value.Count != 9 || !file.Value.Enabled {
+		t.Fatal("empty integer override must fail without replacing the last valid config")
+	}
+}

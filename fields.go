@@ -2,9 +2,12 @@ package tomlconfig
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"reflect"
 	"strconv"
+
+	"github.com/go-playground/form/v4"
 )
 
 func applyFields(value reflect.Value, prefix string, useEnvironment bool) error {
@@ -53,32 +56,33 @@ func createDirectory(name, path string) error {
 	return nil
 }
 
+var scalarDecoder = form.NewDecoder()
+
 func overrideField(field reflect.Value, name string) error {
 	raw, exists := os.LookupEnv(name)
 	if !exists {
 		return nil
 	}
-	var value any
-	var err error
-	typ := field.Type()
-	switch {
-	case typ.Kind() == reflect.String:
-		value = raw
-	case typ.Kind() == reflect.Bool:
-		value, err = strconv.ParseBool(raw)
-	case field.CanInt():
-		value, err = strconv.ParseInt(raw, 10, typ.Bits())
-	case field.CanUint() && typ.Kind() != reflect.Uintptr:
-		value, err = strconv.ParseUint(raw, 10, typ.Bits())
-	case field.CanFloat():
-		value, err = strconv.ParseFloat(raw, typ.Bits())
-	default:
+	kind := field.Kind()
+	numeric := field.CanInt() || field.CanFloat() || (field.CanUint() && kind != reflect.Uintptr)
+	if !numeric && kind != reflect.Bool && kind != reflect.String {
 		return nil
 	}
-	if err != nil {
-		// Conversion errors may include a secret environment value.
-		return fmt.Errorf("environment variable %s must be a valid %s", name, typ)
+
+	// Form accepts additional boolean spellings and treats native integers as 64-bit.
+	var err error
+	if kind == reflect.Bool {
+		_, err = strconv.ParseBool(raw)
 	}
-	field.Set(reflect.ValueOf(value).Convert(typ))
+	if strconv.IntSize == 32 && kind == reflect.Int {
+		_, err = strconv.Atoi(raw)
+	}
+	if strconv.IntSize == 32 && kind == reflect.Uint {
+		_, err = strconv.ParseUint(raw, 10, 32)
+	}
+	if err != nil || (numeric && raw == "") ||
+		scalarDecoder.Decode(field.Addr().Interface(), url.Values{"": {raw}}) != nil {
+		return fmt.Errorf("environment variable %s must be a valid %s", name, field.Type())
+	}
 	return nil
 }
