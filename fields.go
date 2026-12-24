@@ -58,32 +58,27 @@ func overrideField(field reflect.Value, name string) error {
 	if !exists {
 		return nil
 	}
+	var value any
 	var err error
-	switch field.Kind() {
-	case reflect.String:
-		field.SetString(raw)
-	case reflect.Bool:
-		var value bool
+	typ := field.Type()
+	switch {
+	case typ.Kind() == reflect.String:
+		value = raw
+	case typ.Kind() == reflect.Bool:
 		value, err = strconv.ParseBool(raw)
-		field.SetBool(value)
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		var value int64
-		value, err = strconv.ParseInt(raw, 10, field.Type().Bits())
-		field.SetInt(value)
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		var value uint64
-		value, err = strconv.ParseUint(raw, 10, field.Type().Bits())
-		field.SetUint(value)
-	case reflect.Float32, reflect.Float64:
-		var value float64
-		value, err = strconv.ParseFloat(raw, field.Type().Bits())
-		field.SetFloat(value)
+	case field.CanInt():
+		value, err = strconv.ParseInt(raw, 10, typ.Bits())
+	case field.CanUint() && typ.Kind() != reflect.Uintptr:
+		value, err = strconv.ParseUint(raw, 10, typ.Bits())
+	case field.CanFloat():
+		value, err = strconv.ParseFloat(raw, typ.Bits())
 	default:
 		return nil
 	}
 	if err != nil {
 		// Conversion errors may include a secret environment value.
-		return fmt.Errorf("environment variable %s must be a valid %s", name, field.Type())
+		return fmt.Errorf("environment variable %s must be a valid %s", name, typ)
 	}
+	field.Set(reflect.ValueOf(value).Convert(typ))
 	return nil
 }

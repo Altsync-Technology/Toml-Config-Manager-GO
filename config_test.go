@@ -82,6 +82,27 @@ func TestEnvironmentOverrides(t *testing.T) {
 	}
 }
 
+func TestNumericOverrides(t *testing.T) {
+	type offset int8
+	type Limits struct {
+		Offset offset
+		Scale  float32
+	}
+	t.Setenv("Offset", "-010")
+	t.Setenv("Scale", "1.25")
+	file, err := tomlconfig.New[Limits]().SetConfigRoot(t.TempDir()).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Value.Offset != -10 || file.Value.Scale != 1.25 {
+		t.Fatalf("unexpected numeric overrides: %+v", file.Value)
+	}
+	t.Setenv("Offset", "128")
+	if err := file.Reload(); err == nil || file.Value.Offset != -10 {
+		t.Error("overflow must leave the previous value intact")
+	}
+}
+
 func TestStrictOpenAndReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.toml")
 	builder := tomlconfig.New[Settings]().SetFileName(path).WithoutEnvironment()
