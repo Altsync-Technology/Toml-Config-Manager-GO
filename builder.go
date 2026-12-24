@@ -9,7 +9,6 @@ import (
 	"reflect"
 )
 
-// Builder selects the file location and how its contents are loaded.
 type Builder[T any] struct {
 	root           string
 	name           string
@@ -18,52 +17,43 @@ type Builder[T any] struct {
 	defaults       func() T
 }
 
-// New starts with config.toml in the working directory.
 func New[T any]() *Builder[T] {
 	return &Builder[T]{name: "config.toml", useEnvironment: true}
 }
 
-// UseProgramRoot resolves a relative config root from the executable directory.
 func (builder *Builder[T]) UseProgramRoot() *Builder[T] {
 	builder.useProgramRoot = true
 	return builder
 }
 
-// SetConfigRoot sets the directory containing the configuration file.
 func (builder *Builder[T]) SetConfigRoot(root string) *Builder[T] {
 	builder.root = root
 	return builder
 }
 
-// SetFileName accepts a file name or an absolute path.
 func (builder *Builder[T]) SetFileName(name string) *Builder[T] {
 	builder.name = name
 	return builder
 }
 
-// SetDefaults supplies a fresh value before each decode.
 func (builder *Builder[T]) SetDefaults(defaults func() T) *Builder[T] {
 	builder.defaults = defaults
 	return builder
 }
 
-// WithoutEnvironment disables overrides from process environment variables.
 func (builder *Builder[T]) WithoutEnvironment() *Builder[T] {
 	builder.useEnvironment = false
 	return builder
 }
 
-// Build loads the file, creating it with defaults if it does not exist.
 func (builder Builder[T]) Build() (*Config[T], error) {
 	return builder.load(true)
 }
 
-// Open requires an existing file, including on subsequent reloads.
 func (builder Builder[T]) Open() (*Config[T], error) {
 	return builder.load(false)
 }
 
-// Create writes a new file exclusively. Existing files are never overwritten.
 func (builder Builder[T]) Create(value T) (*Config[T], error) {
 	config, err := builder.newConfig()
 	if err != nil {

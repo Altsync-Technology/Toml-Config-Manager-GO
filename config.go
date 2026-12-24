@@ -11,7 +11,6 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// Config holds the current settings. Use Save to persist changes to Value.
 type Config[T any] struct {
 	Value          T
 	path           string
@@ -20,22 +19,18 @@ type Config[T any] struct {
 	useEnvironment bool
 }
 
-// FullPath returns the absolute path selected at construction time.
 func (config Config[T]) FullPath() string {
 	return config.path
 }
 
-// ConfigRoot returns the directory containing the file.
 func (config Config[T]) ConfigRoot() string {
 	return filepath.Dir(config.path)
 }
 
-// ConfigFileName returns the final component of the file path.
 func (config Config[T]) ConfigFileName() string {
 	return filepath.Base(config.path)
 }
 
-// Reload replaces Value only after the entire configuration loads successfully.
 func (config *Config[T]) Reload() error {
 	var value T
 	if config.defaults != nil {
@@ -63,7 +58,6 @@ func (config *Config[T]) apply(value T) error {
 	return nil
 }
 
-// Save writes the current Value, including any environment overrides.
 func (config Config[T]) Save() error {
 	return config.write(config.Value, false)
 }
@@ -80,7 +74,6 @@ func (config Config[T]) write(value T, exclusive bool) (err error) {
 	if err := os.MkdirAll(config.ConfigRoot(), 0700); err != nil {
 		return err
 	}
-	// Stage the entire file before publishing it.
 	temp, err := os.CreateTemp(config.ConfigRoot(), ".tomlconfig-*")
 	if err != nil {
 		return err

@@ -7,7 +7,6 @@ import (
 	"strconv"
 )
 
-// Environment keys follow exported Go field names, independent of TOML tags.
 func applyFields(value reflect.Value, prefix string, useEnvironment bool) error {
 	// Where - ignore private fields and absent optional sections.
 	for i := range value.NumField() {
