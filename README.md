@@ -93,3 +93,15 @@ type Paths struct {
     Cache string `toml:"cache" tomlconfig:"dir"`
 }
 ```
+
+### 5. Edit an existing file without losing comments
+
+For a model with a top-level integer field named `port`, the following edit changes only that key. Use `builder.Fields()` to iterate over the top-level TOML field names and Go types. Use `Edit` with `github.com/creachadair/tomledit` to preserve comments and unknown keys. Return `false, nil` from the callback to leave the file unchanged.
+
+```go
+err = config.Edit(func(doc *tomledit.Document) (bool, error) {
+    return true, tomlconfig.SetField(doc, "port", 2222)
+})
+```
+
+`SetField` updates a top-level scalar. For a successful edit, the library decodes the document into the configured type before replacing the file atomically and updating `Value`. Formatting may change.
